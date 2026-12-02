@@ -29,6 +29,13 @@ AppliedCameraConfig SoftwareTriggeredAcquisition::configureDevice(const CameraCo
     return applied;
 }
 
+double SoftwareTriggeredAcquisition::analogGainUpdate(double gainMultiplier)
+{
+    if (state_ != DeviceState::READY)
+        throw std::logic_error("Gain updates require a configured, idle camera");
+    return Configurator::analogGainUpdate(deviceSession, gainMultiplier);
+}
+
 SoftwareTriggeredAcquisition::~SoftwareTriggeredAcquisition() noexcept
 {
     try { stopAcquisition(); } catch (...) { /* Best effort during destruction. */ }

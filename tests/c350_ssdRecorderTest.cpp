@@ -40,7 +40,7 @@ void testRecording(const fs::path& run, PixelFormat format)
     const bool mono12 = format == PixelFormat::Mono12;
     const std::size_t size = mono12 ? 8 : 4;
     SsdRecorder writer(2 * size);
-    const AppliedCameraConfig config{3.125, 30, format, 0, 0, 2, 2};
+    const AppliedCameraConfig config{3.125, 30, format, 0, 0, 2, 2, 2.5};
     writer.open(run, config, mono12);
 
     Frame frame;
@@ -105,7 +105,9 @@ void testRecording(const fs::path& run, PixelFormat format)
         check(std::all_of(index.begin() + base + 52, index.begin() + base + 64,
                           [](auto byte) { return byte == 0; }), "Reserved bytes differ");
     }
-    check(!readFile(camera / "config.json").empty(), "Missing applied configuration");
+    const auto jsonBytes = readFile(camera / "config.json");
+    const std::string json(jsonBytes.begin(), jsonBytes.end());
+    check(json.find("\"gain_multiplier\": 2.5") != std::string::npos, "Wrong applied gain in config.json");
 }
 }
 

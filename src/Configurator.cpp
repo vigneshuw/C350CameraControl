@@ -119,6 +119,7 @@ Configurator::~Configurator() = default;
 
 AppliedCameraConfig Configurator::apply(c350::DeviceSession& session, const CameraConfig& requested)
 {
+    requirePositive("Gain", requested.gainMultiplier);
     requirePositive("ExposureTime", requested.exposureUs);
     requirePositive("AcquisitionFrameRate", requested.frameRate);
     const std::string format = pixelFormatName(requested.pixelFormat);
@@ -161,11 +162,7 @@ AppliedCameraConfig Configurator::apply(c350::DeviceSession& session, const Came
         auto* frameRate = N(device, "AcquisitionFrameRate");
         setFloat(frameRate, requested.frameRate);
 
-        // Gain Control
-        auto* selector = N(device, "GainSelector");
-        if (std::string(selector->GetString().get()) == "All")
-            selector->SetString("All");
-
+        const double appliedGain = analogGainUpdate(session, requested.gainMultiplier);
 
         requireMatch("TriggerMode", std::string("Off"), std::string(trigger->GetString().get()));
         requireMatch("ShortExposureTimeEnable", true, static_cast<bool>(shortExposure->GetBool()));
@@ -181,7 +178,34 @@ AppliedCameraConfig Configurator::apply(c350::DeviceSession& session, const Came
         applied.height = readInteger(heightNode, height);
         applied.exposureTime = readFloat(exposure, requested.exposureUs);
         applied.actualFrameRate = readFloat(frameRate, requested.frameRate);
+        applied.gainMultiplier = appliedGain;
         return applied;
+    }
+    catch (BGAPI2::Exceptions::IException& error)
+    {
+        throw std::runtime_error(std::string("BGAPI2 ") + error.GetFunctionName().get() +
+                                 ": " + error.GetErrorDescription().get());
+    }
+}
+
+double Configurator::analogGainUpdate(c350::DeviceSession& session, double newGainMultiplier)
+{
+    requirePositive("Gain", newGainMultiplier);
+    auto* device = session.getDevice();
+    try
+    {
+        auto setMode = [device](const char* name, const char* value) {
+            auto* node = N(device, name);
+            if (std::string(node->GetString().get()) != value)
+                node->SetString(value);
+            requireMatch(name, std::string(value), std::string(node->GetString().get()));
+        };
+        setMode("GainSelector", "All");
+        setMode("GainAuto", "Off");
+
+        auto* gain = N(device, "Gain");
+        setFloat(gain, newGainMultiplier);
+        return readFloat(gain, newGainMultiplier);
     }
     catch (BGAPI2::Exceptions::IException& error)
     {

@@ -24,6 +24,7 @@ struct CameraConfig
     uint16_t offsetY = 0;
     uint16_t width = 0;
     uint16_t height = 0;
+    double gainMultiplier = 1.0;
 
 };
 
@@ -47,6 +48,8 @@ public:
     ~Configurator() noexcept;
 
     AppliedCameraConfig apply(c350::DeviceSession& session, const CameraConfig& requestedConfig);
+    // Set a linear multiplier (1.0 = unity) and return the camera readback.
+    static double analogGainUpdate(c350::DeviceSession& session, double newGainMultiplier);
 
 private:
     static BGAPI2::Node* N(BGAPI2::Device* device, const char* name) { return device->GetRemoteNode(name); }

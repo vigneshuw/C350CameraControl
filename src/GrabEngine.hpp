@@ -50,6 +50,7 @@ public:
 
     void initializeDevice(const std::string& serial = {});
     AppliedCameraConfig configureDevice(const CameraConfig& requested);
+    double analogGainUpdate(double gainMultiplier);
     void startAcquisition(bool laserON = false);
     void startAcquisition(bool laserON, unsigned bufferCount);
     // Single caller. Only COMPLETE replaces out. A zero timeout polls the stream.

@@ -91,6 +91,7 @@ void writeConfig(const fs::path& path, const AppliedCameraConfig& config, bool l
         << ",\n  \"offset_x\": " << config.offsetX << ",\n  \"offset_y\": " << config.offsetY
         << ",\n  \"pixel_format\": \"" << (config.pixelFormat == PixelFormat::Mono8 ? "Mono8" : "Mono12")
         << "\",\n  \"frame_rate_hz\": " << config.actualFrameRate
+        << ",\n  \"gain_multiplier\": " << config.gainMultiplier
         << ",\n  \"exposure_us\": " << config.exposureTime
         << ",\n  \"laser_on\": " << std::boolalpha << laserOn << "\n}\n";
     out.close();
@@ -115,6 +116,7 @@ void SsdRecorder::open(const fs::path& runDirectory, const AppliedCameraConfig& 
         throw std::logic_error("A recording is already open");
     if (runDirectory.empty() || !config.width || !config.height ||
         (config.pixelFormat != PixelFormat::Mono8 && config.pixelFormat != PixelFormat::Mono12) ||
+        !std::isfinite(config.gainMultiplier) || config.gainMultiplier <= 0 ||
         !std::isfinite(config.actualFrameRate) || config.actualFrameRate <= 0)
         throw std::invalid_argument("Invalid recording directory or camera configuration");
 
