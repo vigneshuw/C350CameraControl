@@ -1,0 +1,24 @@
+var searchData=
+[
+  ['readcalibrationdata',['ReadCalibrationData',['../a00537.html#aedf57ac8f8f03d66bd273991a229dd9e',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['readmemory',['ReadMemory',['../a00509.html#a8efa2904daf2869c7687e9cb7b7f0561',1,'BGAPI2_NAMESPACE::Device']]],
+  ['reflectionmax',['ReflectionMax',['../a00537.html#a4ca8d1e43d77df68d76714791a174864a581aea691673e4f6a22b9944a2c45833',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['reflectionmax_5fb',['ReflectionMax_B',['../a00537.html#a4ca8d1e43d77df68d76714791a174864a46b3e4be611aa1ad7bbee2e9173714e2',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['reflectionmax_5fg',['ReflectionMax_G',['../a00537.html#a4ca8d1e43d77df68d76714791a174864a9cdfa7bc13547d413736f5d4c6966dad',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['reflectionmax_5fr',['ReflectionMax_R',['../a00537.html#a4ca8d1e43d77df68d76714791a174864ae5a3acb74278f53abd22e4cea7aa618f',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['reflectionmin',['ReflectionMin',['../a00537.html#a4ca8d1e43d77df68d76714791a174864ab1e9fe78243ac7694841e8fec63576f5',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['reflectionmin_5fb',['ReflectionMin_B',['../a00537.html#a4ca8d1e43d77df68d76714791a174864af88b1bcd6a83a7c82916e1373c3dc355',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['reflectionmin_5fg',['ReflectionMin_G',['../a00537.html#a4ca8d1e43d77df68d76714791a174864ae371ba34c511c5bbd7afc9af8eecef9b',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['reflectionmin_5fr',['ReflectionMin_R',['../a00537.html#a4ca8d1e43d77df68d76714791a174864aa2cf6c40136e56d531be73eac976a909',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['refresh',['Refresh',['../a00405.html#afee1b3c444a7ef19ff1e36d5cf69145d',1,'BGAPI2_NAMESPACE::SystemList::Refresh()'],['../a00413.html#a42eef2ef32536e41d850440694c70035',1,'BGAPI2_NAMESPACE::InterfaceList::Refresh()'],['../a00421.html#a5cbd54771080c2a0c54c7384b0ee3d5d',1,'BGAPI2_NAMESPACE::DeviceList::Refresh()'],['../a00429.html#a07f8925a688ef04bbdcd11f6d40c0ff5',1,'BGAPI2_NAMESPACE::DataStreamList::Refresh()']]],
+  ['registerdeviceevent',['RegisterDeviceEvent',['../a00485.html#a2193e4fec5c0cb078fe40f2216f1c826',1,'BGAPI2_NAMESPACE::Events::DeviceEventControl']]],
+  ['registerdeviceeventhandler',['RegisterDeviceEventHandler',['../a00485.html#a619b79f2c0ed0f6111d9d4bffe45bf94',1,'BGAPI2_NAMESPACE::Events::DeviceEventControl']]],
+  ['registernewbufferevent',['RegisterNewBufferEvent',['../a00489.html#a61f88e73933567122d11526819492597',1,'BGAPI2_NAMESPACE::Events::DataStreamEventControl']]],
+  ['registernewbuffereventhandler',['RegisterNewBufferEventHandler',['../a00489.html#a49884ca260725d7e40624d2823d1b3fa',1,'BGAPI2_NAMESPACE::Events::DataStreamEventControl']]],
+  ['registerpnpevent',['RegisterPnPEvent',['../a00477.html#a535b3331c7cc342da7706bd287550cfc',1,'BGAPI2_NAMESPACE::Events::InterfaceEventControl']]],
+  ['registerpnpeventhandler',['RegisterPnPEventHandler',['../a00477.html#a6fdee61d5ad3e67b9c9844c6adb85026',1,'BGAPI2_NAMESPACE::Events::InterfaceEventControl']]],
+  ['release',['Release',['../a00529.html#a2a413ff051339d2b41e337fdc5979618',1,'BGAPI2_NAMESPACE::Image']]],
+  ['releaseinstance',['ReleaseInstance',['../a00405.html#a93e445489e436fdb3125f0adbd961134',1,'BGAPI2_NAMESPACE::SystemList']]],
+  ['resourceinuseexception',['ResourceInUseException',['../a00565.html',1,'BGAPI2_NAMESPACE::Exceptions']]],
+  ['revokebuffer',['RevokeBuffer',['../a00437.html#af76cd66add5de2cfb88ae4f573d120aa',1,'BGAPI2_NAMESPACE::BufferList']]]
+];

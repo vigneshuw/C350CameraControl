@@ -1,0 +1,20 @@
+var searchData=
+[
+  ['datastream',['DataStream',['../a00505.html',1,'BGAPI2_NAMESPACE']]],
+  ['datastreameventcontrol',['DataStreamEventControl',['../a00489.html',1,'BGAPI2_NAMESPACE::Events']]],
+  ['datastreamlist',['DataStreamList',['../a00429.html',1,'BGAPI2_NAMESPACE']]],
+  ['device',['Device',['../a00509.html',1,'BGAPI2_NAMESPACE']]],
+  ['deviceevent',['DeviceEvent',['../a00481.html',1,'BGAPI2_NAMESPACE::Events::DeviceEvent'],['../a00481.html#a6282c254c6780cbe2c6753ceaffb4b8f',1,'BGAPI2_NAMESPACE::Events::DeviceEvent::DeviceEvent()']]],
+  ['deviceeventcontrol',['DeviceEventControl',['../a00485.html',1,'BGAPI2_NAMESPACE::Events']]],
+  ['deviceeventhandler',['DeviceEventHandler',['../a00392.html#ad78b6b1277880ac4217a1fd879ab8186',1,'BGAPI2_NAMESPACE::Events']]],
+  ['devicelist',['DeviceList',['../a00421.html',1,'BGAPI2_NAMESPACE']]],
+  ['disablelogcallback',['DisableLogCallback',['../a00449.html#a4142ff558f88278fd98ff56cf10b8968',1,'BGAPI2_NAMESPACE::Trace']]],
+  ['disablelogfile',['DisableLogfile',['../a00449.html#a4c0b54822b6969b4d734aa4f1d2eff3f',1,'BGAPI2_NAMESPACE::Trace']]],
+  ['disableupdatemode',['DisableUpdateMode',['../a00517.html#a13e80deacb431555ebae34a7e53ace10',1,'BGAPI2_NAMESPACE::GenericFirmwareUpdate']]],
+  ['discardallbuffers',['DiscardAllBuffers',['../a00437.html#af937449c9adbc69bc5453f2c0e3f8286',1,'BGAPI2_NAMESPACE::BufferList']]],
+  ['discardoutputbuffers',['DiscardOutputBuffers',['../a00437.html#a3c6ee7b946d0bd15134e7b6788fdee3a',1,'BGAPI2_NAMESPACE::BufferList']]],
+  ['dolp',['DOLP',['../a00537.html#a4ca8d1e43d77df68d76714791a174864acc0b3649cf3213989ff378fdd343b75e',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['dolp_5fb',['DOLP_B',['../a00537.html#a4ca8d1e43d77df68d76714791a174864abea56220019dac0d96d5603c3c01f6cb',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['dolp_5fg',['DOLP_G',['../a00537.html#a4ca8d1e43d77df68d76714791a174864afcce21156540c2af80223be5b55678dd',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['dolp_5fr',['DOLP_R',['../a00537.html#a4ca8d1e43d77df68d76714791a174864a9ccadace6c34eed94155317c3fbbb802',1,'BGAPI2_NAMESPACE::Polarizer']]]
+];

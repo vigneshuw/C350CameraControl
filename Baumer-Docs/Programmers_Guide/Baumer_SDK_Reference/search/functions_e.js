@@ -1,0 +1,25 @@
+var searchData=
+[
+  ['scale',['Scale',['../a00529.html#ac6f824954fe611ec2522b35459c61602',1,'BGAPI2_NAMESPACE::Image']]],
+  ['segmentinfo',['SegmentInfo',['../a00497.html#a1b56f17f3e1dfbb84a50a8004acb0051',1,'BGAPI2_NAMESPACE::SegmentInfo']]],
+  ['set',['set',['../a00457.html#a0b55f1f24b30833a12d7ac2f7d117d92',1,'BGAPI2_NAMESPACE::Node']]],
+  ['setbool',['SetBool',['../a00457.html#a9bacc89808f66f308bbd5d572cf7ee99',1,'BGAPI2_NAMESPACE::Node']]],
+  ['setcolormatrix',['SetColorMatrix',['../a00509.html#a665bf2ba9c7dcf32cb763e3cc38196e3',1,'BGAPI2_NAMESPACE::Device::SetColorMatrix()'],['../a00533.html#aead3d13dd65d7a94b70510b1a27d5485',1,'BGAPI2_NAMESPACE::ImageProcessor::SetColorMatrix()']]],
+  ['setdouble',['SetDouble',['../a00457.html#a46911d813e4f9f57efcf8ca1fdb0a4b7',1,'BGAPI2_NAMESPACE::Node']]],
+  ['setint',['SetInt',['../a00457.html#ade8789925fb2e07078f7bdc1f0668f9a',1,'BGAPI2_NAMESPACE::Node']]],
+  ['setmaxthreads',['SetMaxThreads',['../a00537.html#a1e3f93099628f19d29e8dfba6b22d88d',1,'BGAPI2_NAMESPACE::Polarizer']]],
+  ['setremoteconfigurationfile',['SetRemoteConfigurationFile',['../a00509.html#a2f4b8b66bcdeaa434177c142452d9973',1,'BGAPI2_NAMESPACE::Device']]],
+  ['setserialport',['SetSerialPort',['../a00509.html#ac03b043fbcebecda277745786edee904',1,'BGAPI2_NAMESPACE::Device']]],
+  ['setseverity',['SetSeverity',['../a00449.html#ab0c44556661b0633eb59415ab950df3c',1,'BGAPI2_NAMESPACE::Trace']]],
+  ['setstring',['SetString',['../a00457.html#afdd50cb27d17f44e0e117d5ea8a397b2',1,'BGAPI2_NAMESPACE::Node']]],
+  ['setupdatecontainer',['SetUpdateContainer',['../a00517.html#ad6e241ca5f4d5eb2e00ddbbc226068e3',1,'BGAPI2_NAMESPACE::GenericFirmwareUpdate']]],
+  ['setupdatemode',['SetUpdateMode',['../a00509.html#ae29e37df6ee48ecad8e4ceb4c9e5b0dc',1,'BGAPI2_NAMESPACE::Device']]],
+  ['setvalue',['SetValue',['../a00457.html#abe44547847d3c71e5f1d280a84a3ec68',1,'BGAPI2_NAMESPACE::Node']]],
+  ['size',['size',['../a00405.html#ac7e776baf62f2107174b071ee26988b2',1,'BGAPI2_NAMESPACE::SystemList::size()'],['../a00413.html#aa573dd24df8028ca68ebe67caec12c10',1,'BGAPI2_NAMESPACE::InterfaceList::size()'],['../a00421.html#a6ad831587fe8ea694fa230f94899bc61',1,'BGAPI2_NAMESPACE::DeviceList::size()'],['../a00429.html#a063f2cc0c1d8751f9a021aaf83a7a876',1,'BGAPI2_NAMESPACE::DataStreamList::size()'],['../a00437.html#af45526163195c3ed6ec097b49a1e5358',1,'BGAPI2_NAMESPACE::BufferList::size()'],['../a00461.html#afeab86c380e5113fec27902071e1117f',1,'BGAPI2_NAMESPACE::NodeMap::size()']]],
+  ['startacquisition',['StartAcquisition',['../a00505.html#a973674e01fc32dadf1072a56017fc534',1,'BGAPI2_NAMESPACE::DataStream']]],
+  ['startacquisitioncontinuous',['StartAcquisitionContinuous',['../a00505.html#a033bf6577145bd6d7689097d08165554',1,'BGAPI2_NAMESPACE::DataStream']]],
+  ['startstacking',['StartStacking',['../a00509.html#af6cafad1bc619562775e48218014b2ca',1,'BGAPI2_NAMESPACE::Device']]],
+  ['startupdate',['StartUpdate',['../a00517.html#a25296aafdb4376cfbbb229dd82c6bc5f',1,'BGAPI2_NAMESPACE::GenericFirmwareUpdate']]],
+  ['stopacquisition',['StopAcquisition',['../a00505.html#a5c46577d5df744e7ce1e396eb5d119ca',1,'BGAPI2_NAMESPACE::DataStream']]],
+  ['system',['System',['../a00525.html#a158e34c2d03eb1c1458fb473a33ee412',1,'BGAPI2_NAMESPACE::System']]]
+];
