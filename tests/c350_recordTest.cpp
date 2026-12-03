@@ -1,3 +1,4 @@
+#include "queuedCapture.hpp"
 #include "GrabEngine.hpp"
 #include "SsdRecorder.hpp"
 
@@ -5,6 +6,7 @@
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <poll.h>
@@ -75,36 +77,13 @@ int record(const std::filesystem::path& directory, bool laserOn)
         return EXIT_SUCCESS;
     }
 
-    camera.startAcquisition(laserOn);
-    std::cout << (laserOn ? "CLASS 3R LASER ACTIVE. " : "Laser off. ")
-              << "Recording. Press Enter to stop.\n" << std::flush;
-
-    const auto deadline = std::chrono::steady_clock::now() + 5min;
-    Frame frame;
-    std::uint64_t saved = 0, incomplete = 0, timeouts = 0;
-    while (!interrupted && readInput(0) == Input::Waiting &&
-           std::chrono::steady_clock::now() < deadline)
-    {
-        switch (camera.grabOneFrame(frame, 100ms))
-        {
-        case GrabStatus::COMPLETE:
-            recorder.writeFrame(frame);
-            ++saved;
-            break;
-        case GrabStatus::INCOMPLETE:
-            ++incomplete;
-            break;
-        case GrabStatus::TIMEOUT:
-            ++timeouts;
-            break;
-        }
-    }
-
-    camera.stopAcquisition();
-    recorder.finish();
-    std::cout << "Stopped. Saved " << saved << " frames to " << directory / "camera"
-              << " (" << incomplete << " incomplete, " << timeouts << " grab timeouts).\n";
-    return saved > 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+    const auto result = queuedCapture(camera, recorder, laserOn, 5min, "Recording. Press Enter to stop.",
+                                      [] { return interrupted || readInput(0) != Input::Waiting; });
+    std::cout << "Stopped. Captured " << result.captured << " complete frames, saved " << result.saved
+              << " to " << directory / "camera" << " (" << result.incomplete << " incomplete, "
+              << result.timeouts << " grab timeouts, " << result.queue.fullPushes << " queue overflows, peak "
+              << result.queue.peakOccupancy << "/512" << " queued).\n";
+    return result.saved > 0 && result.saved == result.captured ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 }
 

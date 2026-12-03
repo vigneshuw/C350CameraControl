@@ -1,0 +1,59 @@
+{
+  "laser_on": true,
+  "runs": [
+    {
+      "requested_fps": 30,
+      "applied_fps": 30.0003,
+      "target_seconds": 10,
+      "captured": 301,
+      "saved": 301,
+      "bytes": 468115200,
+      "observed_fps": 29.9997,
+      "frame_id_discontinuities": 0,
+      "incomplete": 0,
+      "timeouts": 0,
+      "overflows": 0,
+      "peak_queue": 1,
+      "disk_inclusive_MBps": 45.783,
+      "passed": true
+    },
+    {
+      "requested_fps": 100,
+      "applied_fps": 100,
+      "target_seconds": 10,
+      "captured": 1001,
+      "saved": 1001,
+      "bytes": 1556755200,
+      "observed_fps": 99.9976,
+      "frame_id_discontinuities": 0,
+      "incomplete": 0,
+      "timeouts": 0,
+      "overflows": 0,
+      "peak_queue": 1,
+      "disk_inclusive_MBps": 149.893,
+      "passed": true
+    },
+    {
+      "requested_fps": 200,
+      "applied_fps": 200,
+      "target_seconds": 300,
+      "captured": 60000,
+      "saved": 60000,
+      "bytes": 93312000000,
+      "observed_fps": 199.999,
+      "frame_id_discontinuities": 0,
+      "incomplete": 0,
+      "timeouts": 0,
+      "overflows": 0,
+      "peak_queue": 2,
+      "disk_inclusive_MBps": 310.329,
+      "passed": true
+    }
+  ],
+  "synthetic_writer": {
+    "frames": 8192,
+    "MBps": 4744.19,
+    "passed": true
+  },
+  "passed": true
+}
