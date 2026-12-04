@@ -54,6 +54,33 @@ void checkOrderingAndDrain()
     check(stats.peakOccupancy == 2 && stats.fullPushes == 1, "Incorrect queue statistics");
 }
 
+void checkCycleBoundaries()
+{
+    FrameQueue queue(4);
+    FrameQueue::Item item;
+    const GateResult expected[] = {
+        {GateStatus::CycleStarted, 1, {}}, {GateStatus::FrameReady, 1, {}},
+        {GateStatus::CycleEnded, 1, 102}, {GateStatus::CycleStarted, 2, 103}
+    };
+    for (const auto& gate : expected)
+    {
+        item.gate = gate;
+        if (gate.status == GateStatus::FrameReady)
+            item.frame = makeFrame(7);
+        check(queue.tryPush(item) == Result::Queued, "Could not enqueue cycle item");
+    }
+    queue.close();
+    for (const auto& gate : expected)
+    {
+        check(queue.waitPop(item) && item.gate.status == gate.status &&
+              item.gate.cycle == gate.cycle && item.gate.edgeTicks == gate.edgeTicks,
+              "Writer lost a cycle boundary or timestamp");
+        if (gate.status == GateStatus::FrameReady)
+            check(item.frame.frameId == 7 && item.frame.pixels.at(0) == 7, "Wrong cycle frame");
+    }
+    check(!queue.waitPop(item), "Expected drained cycle queue");
+}
+
 void checkWakeup(bool sendFrame)
 {
     FrameQueue queue(1);
@@ -87,6 +114,7 @@ int main()
         }
         catch (const std::invalid_argument&) {}
         checkOrderingAndDrain();
+        checkCycleBoundaries();
         checkWakeup(true);
         checkWakeup(false);
     }

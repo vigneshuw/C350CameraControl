@@ -12,6 +12,15 @@ FrameQueue::FrameQueue(std::size_t capacity) : slots_(capacity)
 
 FrameQueue::PushResult FrameQueue::tryPush(Frame& frame)
 {
+    Item item;
+    std::swap(frame, item.frame);
+    auto result = tryPush(item);
+    std::swap(frame, item.frame);
+    return result;
+}
+
+FrameQueue::PushResult FrameQueue::tryPush(Item& item)
+{
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (closed_)
@@ -22,7 +31,7 @@ FrameQueue::PushResult FrameQueue::tryPush(Frame& frame)
             return PushResult::Full;
         }
 
-        std::swap(frame, slots_[tail_]);
+        std::swap(item, slots_[tail_]);
         tail_ = (tail_ + 1) % slots_.size();
         ++size_;
         stats_.peakOccupancy = std::max(stats_.peakOccupancy, size_);
@@ -32,6 +41,15 @@ FrameQueue::PushResult FrameQueue::tryPush(Frame& frame)
 }
 
 bool FrameQueue::waitPop(Frame& out)
+{
+    Item item;
+    std::swap(out, item.frame);
+    bool result = waitPop(item);
+    std::swap(out, item.frame);
+    return result;
+}
+
+bool FrameQueue::waitPop(Item& out)
 {
     std::unique_lock<std::mutex> lock(mutex_);
     available_.wait(lock, [this] { return size_ != 0 || closed_; });

@@ -17,7 +17,7 @@
 - Trigger modes:
   - free-run
   - software trigger
-  - **Case 1: a single external start pulse on Line0 (from the PLC), after which the camera runs on its own clock**
+  - **Case 1: repeated PLC HIGH intervals on Line0, one recording per interval**
 - A capture engine that never blocks on the disk, feeding any number of consumers ("frame sinks").
 - Recording to `/data`: a raw binary stream, a per-frame index, and a run-metadata file.
 - Timing metadata so the frames can be lined up with the DAQ data afterwards.
@@ -60,12 +60,12 @@
 
 ## 3. Synchronization model
 
-### 3.1 Case 1 (v1): one start pulse, independent clocks
+### 3.1 Case 1 (v1): PLC level gate, independent clocks
 
 ```text
 PLC DO (24 V) ──┬──► Camera Line0 (pins 3/4)              → camera start reference
                 └──► 24→5 V shifter ──► iDAQ-974 PFP0      → DAQ start trigger
-After the pulse: camera free-runs on its own clock (e.g. 100 fps); DAQ samples on its own clock (10 kS/s)
+During HIGH the host starts continuous camera acquisition at the configured rate. LOW requests stop.
 ```
 
 - **Shared time zero:** the PLC's edge. The library records exactly when that edge happened, measured on the camera's clock (§5.3).
@@ -145,15 +145,13 @@ buffers=64         ring_slots=512
 |---|---|---|
 | `FreeRun` | Camera clock at `frameRate`; started and stopped by software | ✅ |
 | `SoftwareFrame` | One frame per `trigger()` call (snapshots, tests) | ✅ |
-| `ExternalStart` (**Case 1**) | Camera ready and waiting; one rising edge on Line0 starts a free-run at `frameRate`; t_0 recorded | ✅ |
+| `ExternalStart` (**Case 1**) | Line0 HIGH starts a recording; LOW ends it. The USB event handler controls camera free-run at `frameRate`. | ✅ |
 | `ExternalFrame` | One frame per Line0 edge (PLC pulse train) | ✅ (low cost) |
 | `CounterDivided` (**Case 2**) | Line0 = DAQ sample clock; Counter1 divides by N → FrameStart | ⏳ §12 |
 
-**How `ExternalStart` is implemented.** The probe (Phase 0) decides which approach is used; the library picks the best one the camera supports and records which one in `run.json` (`sync.start_method`):
+The VCXU.2-15M exposes rising and falling Line0 events while idle. The edge PC arms once and services them using `HardwareTriggeredAcquisition::next()`. A rising edge requests continuous acquisition and a falling edge requests stop. USB and host scheduling introduce latency at both boundaries. When armed with Line0 already HIGH, the first cycle has an unknown rising-edge timestamp.
 
-1. **`hw_acquisition_start`** *(preferred)*: `TriggerSelector=AcquisitionStart`, `TriggerSource=Line0`. The first frame starts a fixed, known time after the edge. t_0 = first frame's timestamp − (44.8 µs + any adjustable delay).
-2. **`event_timestamp`**: start free-running in advance, with the GenICam event for a Line0 rising edge enabled. The event's timestamp gives t_0 precisely on the camera's clock. Frames from before t_0 are either kept and labelled "before start" or discarded (configurable).
-3. **`chunk_linestatus`**: start free-running in advance, with per-frame chunk data (`LineStatusAll`). The first frame with Line0 high marks the start. Precision is one frame period. Last resort.
+The manual recorder `c350_plcRecord [--allow-laser] NEW_RUN_DIRECTORY` writes each interval to `cycle-NNNN/camera/`. The single writer consumes cycle markers and frames in order. The per-cycle `events.jsonl` stores camera-clock edge timestamps. A HIGH interval shorter than the host response time can have an empty index. Ctrl+C disarms the recorder.
 
 ### 5.4 Laser control
 | ID | Requirement |

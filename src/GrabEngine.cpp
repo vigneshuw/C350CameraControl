@@ -4,6 +4,7 @@
 
 #include "GrabEngine.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <memory>
@@ -53,35 +54,10 @@ void SoftwareTriggeredAcquisition::startAcquisition(bool laserON, unsigned buffe
     if (state_ != DeviceState::READY)
         throw std::logic_error("Acquisition requires a configured camera");
 
-    auto* device = deviceSession.getDevice();
     try
     {
-        LaserControl::laserDisable(deviceSession);
-        auto* streams = device->GetDataStreams();
-        streams->Refresh();
-        if (streams->size() == 0)
-            throw std::runtime_error("Camera has no data stream");
-
-        auto* stream = (*streams)[0];
-        stream->Open();
-        stream_ = stream;
-        buffers_ = stream_->GetBufferList();
-        for (unsigned i = 0; i < bufferCount; ++i)
-        {
-            auto buffer = std::make_unique<BGAPI2::Buffer>();
-            buffers_->Add(buffer.get());
-            // From here, cleanup must revoke this buffer before deleting it.
-            auto* registered = buffer.release();
-            registered->QueueBuffer();
-        }
-
-        stream_->StartAcquisitionContinuous();
-        if (laserON)
-            LaserControl::laserEnable(deviceSession);
-
-        auto* start = N(device, "AcquisitionStart");
-        cameraStopPending_ = true;  // A command can reach the camera before the SDK reports an error.
-        start->Execute();
+        prepareStream(bufferCount);
+        startExposures(laserON);
         state_ = DeviceState::RUN;
     }
     catch (...)
@@ -90,6 +66,52 @@ void SoftwareTriggeredAcquisition::startAcquisition(bool laserON, unsigned buffe
         try { stopAcquisition(); } catch (...) { /* Keep the startup error and allow cleanup retry. */ }
         throw;
     }
+}
+
+void SoftwareTriggeredAcquisition::prepareStream(unsigned bufferCount)
+{
+    auto* device = deviceSession.getDevice();
+    LaserControl::laserDisable(deviceSession);
+    auto* streams = device->GetDataStreams();
+    streams->Refresh();
+    if (streams->size() == 0)
+        throw std::runtime_error("Camera has no data stream");
+
+    auto* stream = (*streams)[0];
+    stream->Open();
+    stream_ = stream;
+    buffers_ = stream_->GetBufferList();
+    for (unsigned i = 0; i < bufferCount; ++i)
+    {
+        auto buffer = std::make_unique<BGAPI2::Buffer>();
+        buffers_->Add(buffer.get());
+        // From here, cleanup must revoke this buffer before deleting it.
+        auto* registered = buffer.release();
+        registered->QueueBuffer();
+    }
+
+    stream_->StartAcquisitionContinuous();
+}
+
+void SoftwareTriggeredAcquisition::startExposures(bool laserON)
+{
+    auto* device = deviceSession.getDevice();
+    if (laserON)
+        LaserControl::laserEnable(deviceSession);
+
+    auto* start = N(device, "AcquisitionStart");
+    cameraStopPending_ = true;  // A command can reach the camera before the SDK reports an error.
+    start->Execute();
+}
+
+void SoftwareTriggeredAcquisition::stopExposures()
+{
+    if (!cameraStopPending_)
+        return;
+    auto* device = deviceSession.getDevice();
+    try { N(device, "AcquisitionStop")->Execute(); }
+    catch (BGAPI2::Exceptions::IException&) { N(device, "AcquisitionAbort")->Execute(); }
+    cameraStopPending_ = false;
 }
 
 void SoftwareTriggeredAcquisition::stopAcquisition()
@@ -105,15 +127,7 @@ void SoftwareTriggeredAcquisition::stopAcquisition()
         catch (...) { if (!firstError) firstError = std::current_exception(); }
     };
 
-    if (cameraStopPending_)
-    {
-        attempt([&] {
-            auto* device = deviceSession.getDevice();
-            try { N(device, "AcquisitionStop")->Execute(); }
-            catch (BGAPI2::Exceptions::IException&) { N(device, "AcquisitionAbort")->Execute(); }
-            cameraStopPending_ = false;
-        });
-    }
+    attempt([&] { stopExposures(); });
     attempt([&] { LaserControl::laserDisable(deviceSession); });
 
     if (stream_)
@@ -235,4 +249,257 @@ GrabStatus SoftwareTriggeredAcquisition::grabOneFrame(Frame& out, std::chrono::m
         throw std::runtime_error(std::string("BGAPI2 ") + error.GetFunctionName().get() +
                                  ": " + error.GetErrorDescription().get());
     }
+}
+
+void HardwareTriggeredAcquisition::initializeDevice(const std::string& serial)
+{
+    engine_.initializeDevice(serial);
+}
+
+AppliedCameraConfig HardwareTriggeredAcquisition::configureDevice(const CameraConfig& requested)
+{
+    if (armed_ || registered_ || savedSelector_)
+        throw std::logic_error("Disarm before configuring the camera");
+    return engine_.configureDevice(requested);
+}
+
+TriggerCapabilities HardwareTriggeredAcquisition::triggerCapabilities()
+{
+    auto* device = engine_.deviceSession.getDevice();
+    auto availableEntries = [device](const char* name) {
+        std::vector<std::string> values;
+        if (!device->GetRemoteNodeList()->GetNodePresent(name))
+            return values;
+        auto* entries = device->GetRemoteNode(name)->GetEnumNodeList();
+        for (bo_uint64 i = 0; i < entries->GetNodeCount(); ++i)
+        {
+            auto* entry = entries->GetNodeByIndex(i);
+            if (entry->IsReadable())
+                values.emplace_back(entry->GetValue().get());
+        }
+        return values;
+    };
+
+    try
+    {
+        return {availableEntries("TriggerSelector"), availableEntries("TriggerSource"),
+                availableEntries("TriggerActivation"), availableEntries("EventSelector")};
+    }
+    catch (BGAPI2::Exceptions::IException& error)
+    {
+        throw std::runtime_error(std::string("BGAPI2 ") + error.GetFunctionName().get() +
+                                 ": " + error.GetErrorDescription().get());
+    }
+}
+
+namespace
+{
+constexpr std::array<const char*,3> gateEvents{"Line0RisingEdge", "Line0FallingEdge", "EventLost"};
+
+bool isEvent(const std::string& name, const std::string& selector)
+{
+    return name == selector || name == "Event" + selector || name == "Event" + selector + "Data";
+}
+}
+
+HardwareTriggeredAcquisition::~HardwareTriggeredAcquisition() noexcept
+{
+    try { stopAcquisition(); } catch (...) {}
+}
+
+void HardwareTriggeredAcquisition::arm(bool laserOn)
+{
+    if (armed_ || savedSelector_ || registered_ || engine_.state_ != DeviceState::READY)
+        throw std::logic_error("Arming requires a configured, idle camera");
+
+    auto* device = engine_.deviceSession.getDevice();
+    auto node = [device](const char* name) { return device->GetRemoteNode(name); };
+    try
+    {
+        // Mark the stream as owned before the first operation that can partially succeed.
+        engine_.state_ = DeviceState::FAULT;
+        engine_.prepareStream(64);
+        engine_.state_ = DeviceState::RUN; // Host stream ready; device exposures still stopped.
+        // A HIGH gate means positive logic on the physical opto input.
+        node("LineSelector")->SetString("Line0");
+        if (std::string(node("LineMode")->GetString().get()) != "Input")
+            throw std::runtime_error("Line0 must be an input");
+        if (node("LineInverter")->GetBool())
+            node("LineInverter")->SetBool(false);
+        if (node("LineInverter")->GetBool())
+            throw std::runtime_error("Could not select active-high Line0 polarity");
+        auto* selector = node("EventSelector");
+        savedSelector_ = selector->GetString().get();
+        device->RegisterDeviceEvent(BGAPI2::Events::EVENTMODE_POLLING);
+        registered_ = true;
+        for (std::size_t i = 0; i < gateEvents.size(); ++i)
+        {
+            selector->SetString(gateEvents[i]);
+            auto* notification = node("EventNotification");
+            savedNotifications_[i] = notification->GetString().get();
+            if (*savedNotifications_[i] != "On")
+                notification->SetString("On");
+            if (std::string(notification->GetString().get()) != "On")
+                throw std::runtime_error(std::string("Could not enable ") + gateEvents[i]);
+        }
+        selector->SetString(savedSelector_->c_str());
+        lostEvents_ = node("LostEventCounter")->GetInt();
+        node("TimestampLatch")->Execute();
+        armTicks_ = node("TimestampLatchValue")->GetInt();
+        initialHigh_ = (node("LineStatusAll")->GetInt() & 1) != 0;
+        laserOn_ = laserOn;
+        cycle_ = 0;
+        levelMismatch_ = false;
+        lastCheck_ = std::chrono::steady_clock::now();
+        armed_ = true;
+    }
+    catch (...)
+    {
+        try { stopAcquisition(); } catch (...) {}
+        throw;
+    }
+}
+
+GateResult HardwareTriggeredAcquisition::next(Frame& out, std::chrono::milliseconds timeout)
+{
+    if (!armed_)
+        throw std::logic_error("Call arm before waiting for a PLC cycle");
+    if (timeout.count() < 0)
+        throw std::invalid_argument("Gate timeout must be nonnegative");
+    try { return service(out, timeout); }
+    catch (...)
+    {
+        try { stopAcquisition(); } catch (...) {}
+        throw;
+    }
+}
+
+GateResult HardwareTriggeredAcquisition::service(Frame& out, std::chrono::milliseconds timeout)
+{
+    using namespace std::chrono;
+    auto* device = engine_.deviceSession.getDevice();
+    const auto deadline = steady_clock::now() + timeout;
+    do
+    {
+        if (fallingTicks_)
+        {
+            // Stop has completed. Drain delivered buffers before releasing this stream;
+            // a subsequent cycle gets a fresh buffer pool and cannot inherit these frames.
+            auto status = engine_.state_ == DeviceState::RUN
+                        ? engine_.grabOneFrame(out, milliseconds(2)) : GrabStatus::TIMEOUT;
+            if (status != GrabStatus::TIMEOUT)
+                return {status == GrabStatus::COMPLETE ? GateStatus::FrameReady : GateStatus::Incomplete, cycle_, {}};
+            engine_.stopAcquisition();
+            auto ticks = fallingTicks_;
+            fallingTicks_.reset();
+            cycleOpen_ = false;
+            return {GateStatus::CycleEnded, cycle_, ticks};
+        }
+
+        // Prepare the next host stream during LOW. Exposures start separately on HIGH.
+        if (engine_.state_ == DeviceState::READY)
+        {
+            engine_.state_ = DeviceState::FAULT;
+            engine_.prepareStream(64);
+            engine_.state_ = DeviceState::RUN;
+        }
+
+        const auto now = steady_clock::now();
+        if (now - lastCheck_ >= milliseconds(100))
+        {
+            if (device->GetRemoteNode("LostEventCounter")->GetInt() != lostEvents_)
+                throw std::runtime_error("Camera lost events; PLC cycle boundaries are uncertain");
+            const bool high = (device->GetRemoteNode("LineStatusAll")->GetInt() & 1) != 0;
+            // An event can be in flight at the instant of a level read. If no matching
+            // edge is delivered across consecutive checks, disarm rather than invent a cycle.
+            const bool mismatch = !initialHigh_ && high != cycleOpen_;
+            if (mismatch && levelMismatch_)
+                throw std::runtime_error("Line0 level disagrees with received edge events");
+            levelMismatch_ = mismatch;
+            lastCheck_ = now;
+        }
+        auto remaining = duration_cast<milliseconds>(deadline - now);
+        auto slice = std::clamp(remaining, milliseconds(0), milliseconds(5));
+        bool rising = initialHigh_;
+        std::optional<std::uint64_t> edge;
+        initialHigh_ = false;
+        if (!rising && device->GetDeviceEvent(&event_, cycleOpen_ ? 0 : slice.count()))
+        {
+            const std::string name = event_.GetName().get();
+            if (isEvent(name, "EventLost"))
+                throw std::runtime_error("Camera reported EventLost during PLC acquisition");
+            if (!isEvent(name, "Line0RisingEdge") && !isEvent(name, "Line0FallingEdge"))
+                continue;
+            edge = event_.GetTimeStamp();
+            if (*edge < armTicks_)
+                continue;
+            levelMismatch_ = false;
+            rising = isEvent(name, "Line0RisingEdge");
+            if (!rising && cycleOpen_)
+            {
+                engine_.stopExposures();
+                LaserControl::laserDisable(engine_.deviceSession);
+                startPending_ = false;
+                fallingTicks_ = edge;
+                continue;
+            }
+        }
+        if (rising && !cycleOpen_)
+        {
+            cycleOpen_ = true;
+            startPending_ = true;
+            return {GateStatus::CycleStarted, ++cycle_, edge};
+        }
+        if (cycleOpen_ && startPending_)
+        {
+            // Edges may have queued while the preceding cycle was draining.
+            if ((device->GetRemoteNode("LineStatusAll")->GetInt() & 1) == 0)
+                continue;
+            engine_.startExposures(laserOn_);
+            startPending_ = false;
+        }
+        if (cycleOpen_ && engine_.cameraStopPending_)
+        {
+            auto status = engine_.grabOneFrame(out, slice);
+            if (status != GrabStatus::TIMEOUT)
+                return {status == GrabStatus::COMPLETE ? GateStatus::FrameReady : GateStatus::Incomplete, cycle_, {}};
+        }
+    } while (steady_clock::now() < deadline);
+    return {GateStatus::Timeout, cycle_, {}};
+}
+
+void HardwareTriggeredAcquisition::stopAcquisition()
+{
+    armed_ = false;
+    initialHigh_ = cycleOpen_ = startPending_ = false;
+    fallingTicks_.reset();
+    std::exception_ptr failure;
+    auto attempt = [&failure](auto fn) {
+        try { fn(); } catch (...) { if (!failure) failure = std::current_exception(); }
+    };
+    attempt([&] { engine_.stopAcquisition(); });
+    if (savedSelector_ || registered_)
+    {
+        auto* device = engine_.deviceSession.getDevice();
+        for (std::size_t i = 0; i < gateEvents.size(); ++i)
+        {
+            if (savedNotifications_[i])
+                attempt([&] {
+                    device->GetRemoteNode("EventSelector")->SetString(gateEvents[i]);
+                    device->GetRemoteNode("EventNotification")->SetString(savedNotifications_[i]->c_str());
+                    savedNotifications_[i].reset();
+                });
+        }
+        if (savedSelector_)
+            attempt([&] {
+                device->GetRemoteNode("EventSelector")->SetString(savedSelector_->c_str());
+                if (std::none_of(savedNotifications_.begin(), savedNotifications_.end(),
+                                 [](const auto& setting) { return setting.has_value(); }))
+                    savedSelector_.reset();
+            });
+        if (registered_)
+            attempt([&] { device->UnregisterDeviceEvent(); registered_ = false; });
+    }
+    if (failure)
+        std::rethrow_exception(failure);
 }

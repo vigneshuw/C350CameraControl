@@ -4,6 +4,7 @@
 //
 // Usage:
 //   ./c350_io_probe                 read-only: print every line, timer and user set
+//   ./c350_io_probe --capabilities     list trigger choices on the idle camera
 //   ./c350_io_probe --test <Line> [Source] [invert 0|1] [exposure_us] [timer_us]
 //       e.g. --test Line3 ExposureActive 1 3     (inverted)
 //            --test Line3 Timer1Active 0 3 4     (4 us timer pulse at exposure start; camera min 4 us)
@@ -12,6 +13,8 @@
 //
 // SAFETY: test mode may fire a Class 3R laser. Point the camera at a matte target,
 // keep everyone out of the beam path, never look into the aperture.
+
+#include "GrabEngine.hpp"
 
 #include <iostream>
 #include <iomanip>
@@ -204,6 +207,22 @@ static void testLine(const std::string& line, const std::string& source, bool in
 int main(int argc, char** argv) {
     int rc = 0;
     try {
+        if (argc == 2 && std::string(argv[1]) == "--capabilities") {
+            HardwareTriggeredAcquisition camera;
+            camera.initializeDevice();
+            const auto caps = camera.triggerCapabilities();
+            auto print = [](const char* name, const std::vector<std::string>& entries) {
+                std::cout << name << ":";
+                for (const auto& entry : entries) std::cout << " " << entry;
+                std::cout << "\n";
+            };
+            print("TriggerSelector", caps.selectors);
+            print("TriggerSource", caps.sources);
+            print("TriggerActivation", caps.activations);
+            print("EventSelector", caps.events);
+            return 0;
+        }
+
         BGAPI2::SystemList* sl = BGAPI2::SystemList::GetInstance();
         sl->Refresh();
         for (auto it = sl->begin(); it != sl->end() && !g_dev; it++) {
@@ -236,6 +255,9 @@ int main(int argc, char** argv) {
     } catch (BGAPI2::Exceptions::IException& ex) {
         rc = 1;
         std::cout << "GAPI error in " << ex.GetFunctionName() << ": " << ex.GetErrorDescription() << std::endl;
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << std::endl;
+        return 1;
     }
     BGAPI2::SystemList::ReleaseInstance();
     return rc;

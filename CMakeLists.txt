@@ -13,7 +13,7 @@ target_link_libraries(c350 PUBLIC bgapi::bgapi2_genicam Threads::Threads)
 add_executable(acquire main.cpp)
 target_link_libraries(acquire PRIVATE bgapi::bgapi2_genicam Threads::Threads)
 add_executable(c350_io_probe c350_io_probe.cpp)
-target_link_libraries(c350_io_probe PRIVATE bgapi::bgapi2_genicam Threads::Threads)
+target_link_libraries(c350_io_probe PRIVATE c350)
 
 add_executable(c350_grabEngineTest tests/c350_grabEngineTest.cpp)
 target_link_libraries(c350_grabEngineTest PRIVATE c350)
@@ -23,6 +23,9 @@ target_link_libraries(c350_recordTest PRIVATE c350)
 
 add_executable(c350_throughputTest tests/c350_throughputTest.cpp tests/queuedCapture.cpp)
 target_link_libraries(c350_throughputTest PRIVATE c350)
+
+add_executable(c350_plcRecord tests/c350_plcRecord.cpp)
+target_link_libraries(c350_plcRecord PRIVATE c350)
 
 include(CTest)
 if(BUILD_TESTING)
