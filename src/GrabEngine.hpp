@@ -194,6 +194,12 @@ public:
      */
     void initializeDevice(const std::string& serial = {});
 
+    /** @brief Return the serial number of the open camera. */
+    std::string serialNumber();
+
+    /** @brief Verify that the open camera responds to a physical input status read. */
+    void checkConnection();
+
     /**
      * @brief Apply the camera settings while hardware acquisition is disarmed.
      *

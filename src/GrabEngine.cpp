@@ -256,6 +256,17 @@ void HardwareTriggeredAcquisition::initializeDevice(const std::string& serial)
     engine_.initializeDevice(serial);
 }
 
+std::string HardwareTriggeredAcquisition::serialNumber()
+{
+    return engine_.deviceSession.getDevice()->GetSerialNumber().get();
+}
+
+void HardwareTriggeredAcquisition::checkConnection()
+{
+    // This dynamic node reads the physical device. Transport metadata can be cached.
+    static_cast<void>(engine_.deviceSession.getDevice()->GetRemoteNode("LineStatusAll")->GetInt());
+}
+
 AppliedCameraConfig HardwareTriggeredAcquisition::configureDevice(const CameraConfig& requested)
 {
     if (armed_ || registered_ || savedSelector_ || !daqClockRestore_.empty())

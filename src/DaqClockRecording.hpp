@@ -3,6 +3,7 @@
 #include "FrameQueue.hpp"
 #include "SsdRecorder.hpp"
 
+#include <functional>
 #include <future>
 
 struct DaqClockRecordingStats
@@ -41,8 +42,11 @@ public:
      * @brief Receive and enqueue one frame if available. Keep calling while the DAQ runs.
      *
      * @param timeout Maximum camera wait. A timeout leaves the run open.
+     * @param observe Optional synchronous view of a complete frame before it moves to the writer.
+     * An observer must return promptly and handle its own failures.
      */
-    void captureOne(std::chrono::milliseconds timeout);
+    void captureOne(std::chrono::milliseconds timeout,
+                    const std::function<void(const Frame&)>& observe = {});
 
     /**
      * @brief Collect frames still in transit, disarm, and finalize the recording.

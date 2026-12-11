@@ -77,7 +77,8 @@ DaqClockRecording::~DaqClockRecording() noexcept
     try { close(); } catch (...) {}
 }
 
-void DaqClockRecording::captureOne(std::chrono::milliseconds timeout)
+void DaqClockRecording::captureOne(std::chrono::milliseconds timeout,
+                                   const std::function<void(const Frame&)>& observe)
 {
     if (!open_)
         throw std::logic_error("DAQ-clock recording is closed");
@@ -92,6 +93,8 @@ void DaqClockRecording::captureOne(std::chrono::milliseconds timeout)
             if (lastFrameId_ && frame_.frameId != *lastFrameId_ + 1)
                 ++stats_.frameIdDiscontinuities;
             lastFrameId_ = frame_.frameId;
+            if (observe)
+                observe(frame_);
             // A full queue is a recording fault. Continuing would leave a gap.
             if (queue_.tryPush(frame_) != FrameQueue::PushResult::Queued)
                 throw std::runtime_error("DAQ-clock recording queue overflow");
