@@ -258,7 +258,7 @@ void HardwareTriggeredAcquisition::initializeDevice(const std::string& serial)
 
 AppliedCameraConfig HardwareTriggeredAcquisition::configureDevice(const CameraConfig& requested)
 {
-    if (armed_ || registered_ || savedSelector_)
+    if (armed_ || registered_ || savedSelector_ || !daqClockRestore_.empty())
         throw std::logic_error("Disarm before configuring the camera");
     return engine_.configureDevice(requested);
 }
@@ -309,7 +309,7 @@ HardwareTriggeredAcquisition::~HardwareTriggeredAcquisition() noexcept
 
 void HardwareTriggeredAcquisition::arm(bool laserOn)
 {
-    if (armed_ || savedSelector_ || registered_ || engine_.state_ != DeviceState::READY)
+    if (armed_ || savedSelector_ || registered_ || !daqClockRestore_.empty() || engine_.state_ != DeviceState::READY)
         throw std::logic_error("Arming requires a configured, idle camera");
 
     auto* device = engine_.deviceSession.getDevice();
@@ -470,7 +470,7 @@ GateResult HardwareTriggeredAcquisition::service(Frame& out, std::chrono::millis
 
 void HardwareTriggeredAcquisition::stopAcquisition()
 {
-    armed_ = false;
+    armed_ = daqClockArmed_ = false;
     initialHigh_ = cycleOpen_ = startPending_ = false;
     fallingTicks_.reset();
     std::exception_ptr failure;
@@ -478,6 +478,15 @@ void HardwareTriggeredAcquisition::stopAcquisition()
         try { fn(); } catch (...) { if (!failure) failure = std::current_exception(); }
     };
     attempt([&] { engine_.stopAcquisition(); });
+    if (engine_.state_ == DeviceState::READY)
+        attempt([&] {
+            // Restore selectors after their selected features. Keep failed work available for retry.
+            while (!daqClockRestore_.empty())
+            {
+                daqClockRestore_.back()();
+                daqClockRestore_.pop_back();
+            }
+        });
     if (savedSelector_ || registered_)
     {
         auto* device = engine_.deviceSession.getDevice();

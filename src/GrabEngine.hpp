@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <vector>
 #include <optional>
 #include <array>
@@ -170,26 +171,39 @@ struct GateResult
 };
 
 
+struct DaqClockConfig
+{
+    double sampleClockHz = 10'000.0;           // One clock edge per complete V/I scan.
+    std::uint32_t pulsesPerFrame = 100;       // 10 kHz divided by 100 gives 100 fps.
+
+    /**
+     * @brief Calculate the frame rate from the positive clock rate and integer divisor.
+     *
+     * @return Nominal camera frames per second.
+     */
+    double frameRate() const;
+};
+
 class HardwareTriggeredAcquisition
 {
 public:
     /**
-     * @brief Open the USB3 Vision camera for PLC-controlled acquisition.
+     * @brief Open the USB3 Vision camera for PLC-gated or DAQ-clocked acquisition.
      *
      * @param serial Camera serial number, or an empty string to use the first camera found.
      */
     void initializeDevice(const std::string& serial = {});
 
     /**
-     * @brief Apply the continuous-acquisition settings while the PLC gate is disarmed.
+     * @brief Apply the camera settings while hardware acquisition is disarmed.
      *
-     * @param requested Camera settings to apply during each HIGH interval.
+     * @param requested Exposure, gain, ROI, pixel format, and initial frame rate to apply.
      * @return Configuration read back from the camera.
      */
     AppliedCameraConfig configureDevice(const CameraConfig& requested);
 
     /**
-     * @brief Attempt to disarm acquisition and restore event notification settings during destruction.
+     * @brief Attempt to disarm acquisition and restore settings modified by the active mode.
      */
     ~HardwareTriggeredAcquisition() noexcept;
 
@@ -210,7 +224,24 @@ public:
     GateResult next(Frame& out, std::chrono::milliseconds timeout);
 
     /**
-     * @brief Disarm the PLC gate, stop acquisition, and restore the camera event subscriptions.
+     * @brief Configure Counter1 and arm FrameStart while the external clock is stopped.
+     *
+     * @param config V/I clock frequency and rising edges per frame.
+     * @param laserOn Enable exposure-triggered illumination when true.
+     */
+    void armDaqClock(const DaqClockConfig& config, bool laserOn = false);
+
+    /**
+     * @brief Retrieve a DAQ-clocked frame from a single caller.
+     *
+     * @param out Receives a complete frame on success.
+     * @param timeout Maximum wait for a frame. Timeout leaves acquisition armed.
+     * @return COMPLETE, INCOMPLETE, or TIMEOUT.
+     */
+    GrabStatus grabDaqClockFrame(Frame& out, std::chrono::milliseconds timeout);
+
+    /**
+     * @brief Disarm acquisition and restore the camera settings modified by the active mode.
      */
     void stopAcquisition();
 
@@ -235,6 +266,9 @@ private:
     std::int64_t lostEvents_ = 0;
     std::chrono::steady_clock::time_point lastCheck_;
     bool levelMismatch_ = false;
+    bool daqClockArmed_ = false;
+    // Undo actions run in reverse order to restore settings before their selectors.
+    std::vector<std::function<void()>> daqClockRestore_;
 
     /**
      * @brief Process pending edges, acquisition commands, and buffered frames for the armed gate.

@@ -341,37 +341,25 @@ C350CameraControl/
 
 ---
 
-## 12. Later implementation: Case 2 (camera clock taken from the DAQ)
+## 12. Case 2 — DAQ sample clock on Line0
 
-```text
-PLC DO 24 V ──► 24→5 V shifter ──► iDAQ-974 PFP0   (DAQ start trigger)
-                                   DAQ AI engine: 10 kS/s internal clock
-                                   PFP1 (export AI sample clock, 10 kHz, 4.5 V)
-                                     │
-                      5→24 V shifter ▼   (Line0 needs ≥ 11 V high)
-Camera Line0 ──► Counter1 counts N=100 edges ──► Counter1End ──► FrameStart = 100 fps
+The PLC reports melting-cycle start and end through Moxa. The Edge PC arms the camera and then starts the V/I DAQ in software. The DAQ exports its sample clock on PFP1 to camera Line0 through the appropriate level shifter. At cycle end the Edge PC stops the DAQ first, then drains and finalizes the camera recording. Both recordings use the same run directory, with V/I data in `vi.bin` and camera data under `camera/`.
+
+`HardwareTriggeredAcquisition::armDaqClock()` configures Counter1 to count rising edges and routes Counter1End to FrameStart and the counter's reset input. The DAQ clock must be stopped during arm. A 10,000 Hz clock and divisor of 100 request 100 fps. `DaqClockRecording` owns the camera-side writer for one cycle. Call `captureOne()` while the DAQ runs and `finish(daqScans)` after its clock stops. The recorder drains for up to 500 ms by default, then checks the saved count against `daqScans / pulsesPerFrame` using integer division. A pause in the clock within a run leaves the recording open. Each new recording resets the counter.
+
+`camera/daq-clock.json` records the run ID, clock frequency, divisor, trigger edge, and expected and received counts. Per-frame IDs and timestamps remain in `camera/index.bin`. The future AcquisitionController will handle the Moxa messages and coordinate both libraries.
+
+### Camera-side bench test
+
+From the project directory, run:
+
+```bash
+GENICAM_GENTL64_PATH=/opt/baumer/lib ./cmake-build-debug/c350_daqClockRecord /home/aam-edge/recordings/daq-clock-001 10000 100
 ```
 
-**Benefit:** a single clock for everything, so **no drift**. Frame n is exactly N DAQ samples after frame n−1, and the camera can't run ahead of the DAQ.
+Wait for `Armed on Line0` before starting the external clock. After stopping the DAQ, enter the total number of complete multichannel scans. The command exits unsuccessfully on a count discrepancy or frame discontinuity and preserves the recording. It defaults to laser off.
 
-**Changes in `libc350`**
-- Add the `TriggerMode::CounterDivided{line=Line0, divisor=N, edge=Rising}`:
-  - `CounterSelector=Counter1`, `CounterEventSource=Line0`, `CounterDuration=N`, and the counter resets itself at the end of each count
-  - `TriggerSelector=FrameStart`, `TriggerSource=Counter1End`, `AcquisitionFrameRateEnable=false`
-- `arm()` resets Counter1 (`CounterReset`) so a leftover partial count can't shift frame 0.
-- Check the settings: `fs/N` must be ≤ the frame-rate maximum for the format and ROI; the input frequency must be within Line0's limits (min pulse 2 µs).
-- Add to `run.json`: `sync.case=2`, `sync.divisor=N`, `sync.daq_fs`. Alignment becomes `k_n = N·(n+1) − 1 + latency·fs` (to be confirmed by measurement), with no drift term.
-- **Stopping:** the DAQ stops (finite N samples, software stop, or a PFP stop trigger) → the clock stops → frames stop. Then the camera does `AcquisitionStop` and the run is merged. Expected frames = ⌊samples / N⌋; any mismatch is flagged.
-
-**Things to confirm before Case 2**
-| # | Item | Owner |
-|---|---|---|
-| 1 | The VCXU.2 counter features (`CounterEventSource=Line0`, `CounterDuration`, automatic reset, `Counter1End` as trigger source) | Phase 0 probe |
-| 2 | The iDAQ-974 can export the AI sample clock on PFP1 while PFP0 is the start trigger | Advantech |
-| 3 | Whether one PFP can act as both start and stop trigger | Advantech |
-| 4 | Advantech's SDK (DAQNavi) works on Linux for the iDAQ series | Advantech |
-| 5 | Level shifters: 24→5 V (PLC → PFP0) and 5→24 V (PFP1 → Line0), suitable for 10 kHz edges | Hardware |
-| 6 | Measured timing offset from edge to frame (fixed 44.8 µs vs. the counter's timing) | Bench test |
+Verify one PFP1 rising edge per V/I scan, the first Camera FrameStart on pulse 100, and repeated counter reset. Check 99, 100, 250, and 1,000 pulses for 0, 1, 2, and 10 frames respectively. Follow the 250-pulse run with a 100-pulse run to check counter phase reset. Measure the exposure delay separately before assigning precise frame-to-sample offsets.
 
 ---
 

@@ -6,7 +6,8 @@ find_package(bgapi 2.17 REQUIRED COMPONENTS genicam)
 find_package(Threads REQUIRED)
 
 # Camera interface libraries
-add_library(c350 STATIC src/DeviceSession.cpp src/Configurator.cpp src/GrabEngine.cpp src/SsdRecorder.cpp src/FrameQueue.cpp)
+add_library(c350 STATIC src/DeviceSession.cpp src/Configurator.cpp src/GrabEngine.cpp src/SsdRecorder.cpp src/FrameQueue.cpp
+    src/DaqClockAcquisition.cpp src/DaqClockRecording.cpp)
 target_include_directories(c350 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(c350 PUBLIC bgapi::bgapi2_genicam Threads::Threads)
 
@@ -26,6 +27,9 @@ target_link_libraries(c350_throughputTest PRIVATE c350)
 
 add_executable(c350_plcRecord tests/c350_plcRecord.cpp)
 target_link_libraries(c350_plcRecord PRIVATE c350)
+
+add_executable(c350_daqClockRecord tests/c350_daqClockRecord.cpp)
+target_link_libraries(c350_daqClockRecord PRIVATE c350)
 
 include(CTest)
 if(BUILD_TESTING)
