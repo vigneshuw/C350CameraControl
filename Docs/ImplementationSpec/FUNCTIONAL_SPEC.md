@@ -347,7 +347,7 @@ The PLC reports melting-cycle start and end through Moxa. The Edge PC arms the c
 
 `HardwareTriggeredAcquisition::armDaqClock()` configures Counter1 to count rising edges and routes Counter1End to FrameStart and the counter's reset input. The DAQ clock must be stopped during arm. A 10,000 Hz clock and divisor of 100 request 100 fps. `DaqClockRecording` owns the camera-side writer for one cycle. Call `captureOne()` while the DAQ runs and `finish(daqScans)` after its clock stops. The recorder drains for up to 500 ms by default, then checks the saved count against `daqScans / pulsesPerFrame` using integer division. A pause in the clock within a run leaves the recording open. Each new recording resets the counter.
 
-`camera/daq-clock.json` records the run ID, clock frequency, divisor, trigger edge, and expected and received counts. Per-frame IDs and timestamps remain in `camera/index.bin`. The future AcquisitionController will handle the Moxa messages and coordinate both libraries.
+`camera/daq-clock.json` records the run ID, clock frequency, divisor, trigger edge, and expected and received counts. Per-frame IDs and timestamps remain in `camera/index.bin`. AcquisitionController handles the Moxa messages and coordinates both libraries. Paired PLC HMI tests completed with arc power isolated, with illumination off and on in separate tests. Exact trigger-to-scan alignment remains open. [Case 2 commissioning results](../../../AcquisitionController/docs/CASE2_COMMISSIONING.md)
 
 ### Camera-side bench test
 

@@ -11,8 +11,8 @@ add_library(c350 STATIC src/DeviceSession.cpp src/Configurator.cpp src/GrabEngin
 target_include_directories(c350 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(c350 PUBLIC bgapi::bgapi2_genicam Threads::Threads)
 
-add_executable(acquire main.cpp)
-target_link_libraries(acquire PRIVATE bgapi::bgapi2_genicam Threads::Threads)
+add_executable(C350Camera_PulsedAcquire main.cpp)
+target_link_libraries(C350Camera_PulsedAcquire PRIVATE bgapi::bgapi2_genicam Threads::Threads)
 add_executable(c350_io_probe c350_io_probe.cpp)
 target_link_libraries(c350_io_probe PRIVATE c350)
 

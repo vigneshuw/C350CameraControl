@@ -9,7 +9,7 @@
 // The camera cannot boot with these settings (UserSetDefault = Default only),
 // so they are applied on every open.
 //
-// Usage: acquire [exposure_us=3] [seconds=2] [fps=200]
+// Usage: C350Camera_PulsedAcquire [exposure_us=3] [seconds=2] [fps=200]
 // Writes laser_frame.pgm (last complete frame) to the working directory.
 #include <algorithm>
 #include <array>
