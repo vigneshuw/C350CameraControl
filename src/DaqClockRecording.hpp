@@ -19,7 +19,20 @@ struct DaqClockRecordingStats
     bool matchesDaq() const noexcept;
 };
 
-/** @brief Own one DAQ-clocked camera recording and its SSD writer. Use from one thread. */
+/**
+ * @brief Own one DAQ-clocked recording and its SSD writer.
+ *
+ * @note Construct, capture, and finalize on one thread. The configured camera
+ * remains caller-owned and must outlive the recording.
+ *
+ * @code{.cpp}
+ * DaqClockRecording recording(camera, runDirectory, applied, {10000.0, 100});
+ * // Start the DAQ and call captureOne repeatedly while it runs.
+ * recording.captureOne(std::chrono::milliseconds(20));
+ * // Stop the DAQ and obtain the final count of complete scans.
+ * const auto stats = recording.finish(daqScans);
+ * @endcode
+ */
 class DaqClockRecording
 {
 public:
@@ -31,6 +44,9 @@ public:
      * @param applied Applied settings returned by camera configuration.
      * @param clock DAQ scan rate and requested pulse divisor.
      * @param laserOn Enable exposure-triggered illumination when true.
+     * @throws std::invalid_argument If the run path, camera settings, clock, or divisor is invalid.
+     * @throws std::logic_error If the camera is already armed or requires configuration.
+     * @throws std::runtime_error If file setup, arming, or writer startup fails.
      */
     DaqClockRecording(HardwareTriggeredAcquisition& camera, const std::filesystem::path& runDirectory,
                       AppliedCameraConfig applied, DaqClockConfig clock, bool laserOn = false);
@@ -43,7 +59,12 @@ public:
      *
      * @param timeout Maximum camera wait. A timeout leaves the run open.
      * @param observe Optional synchronous view of a complete frame before it moves to the writer.
-     * An observer must return promptly and handle its own failures.
+     * The reference and its pixel storage are borrowed only for the duration of the callback.
+     * Copy any data needed afterward. The function does not retain the observer.
+     * @throws std::logic_error If the recording is closed.
+     * @throws std::invalid_argument If the timeout is negative.
+     * @throws std::runtime_error If the writer, SDK, or frame queue reports a capture fault.
+     * @note Capture failures and exceptions escaping the observer trigger cleanup before rethrowing.
      */
     void captureOne(std::chrono::milliseconds timeout,
                     const std::function<void(const Frame&)>& observe = {});
@@ -52,8 +73,11 @@ public:
      * @brief Collect frames still in transit, disarm, and finalize the recording.
      *
      * @param daqScans Total complete multichannel scans after the DAQ has stopped its clock.
-     * @param drainTimeout Window for receiving frames still in transit.
-     * @return Frame counts and continuity results. A discrepancy preserves the files.
+     * @param drainTimeout Window for polling frames still in transit. Writer cleanup can take longer.
+     * @return Frame counts and continuity results. Use matchesDaq() for the strict comparison.
+     * @throws std::logic_error If the recording is closed.
+     * @throws std::invalid_argument If the drain timeout is negative.
+     * @throws std::runtime_error If draining, disarming, closing, or writing metadata fails.
      */
     DaqClockRecordingStats finish(std::uint64_t daqScans,
                                   std::chrono::milliseconds drainTimeout = std::chrono::milliseconds(500));

@@ -20,6 +20,12 @@ namespace c350
         std::optional<std::string> firmware;
     };
 
+    /**
+     * @brief Own the BGAPI2 transport and device handles for one camera.
+     *
+     * @note Use from one thread. Device pointers borrowed from this session
+     * are valid only while the session owns the open device.
+     */
     class DeviceSession
     {
     public:
@@ -47,11 +53,14 @@ namespace c350
          * @brief Open a USB3 Vision camera and retain its transport handles until close().
          *
          * @param serial Camera serial number, or an empty string to open the first camera found.
+         * @throws std::logic_error If a device is already open.
+         * @throws std::runtime_error If no matching device opens or the SDK reports an error.
          */
         void open(const std::string& serial = {});
 
         /**
          * @brief Close the device, interface, and system in that order. Safe to call on a closed session.
+         * @throws std::runtime_error If the SDK reports a close failure.
          */
         void close();
 
@@ -66,13 +75,15 @@ namespace c350
          * @brief Discover USB3 Vision cameras while this session is closed.
          *
          * @return Model and serial number for each camera found. The firmware field is currently empty.
+         * @throws std::logic_error If a device is already open.
+         * @throws std::runtime_error If the SDK reports a discovery error.
          */
         std::vector<DeviceInfo> enumerate();
 
         /**
          * @brief Access the camera opened by this session.
          *
-         * @return Borrowed SDK device pointer, valid until the session closes.
+         * @return Borrowed SDK device pointer, valid until the session closes. The caller leaves closing and deletion to the session.
          * @throws std::logic_error If the session has no open device.
          */
         BGAPI2::Device* getDevice();

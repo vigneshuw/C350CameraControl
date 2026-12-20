@@ -9,7 +9,10 @@
 #include <mutex>
 #include <vector>
 
-// One queue per recording. Close it and join the writer before destroying it.
+/**
+ * @brief Bounded thread-safe FIFO for frames and cycle markers.
+ * @note Close the queue and join its users before destroying it.
+ */
 class FrameQueue
 {
 public:
@@ -32,6 +35,7 @@ public:
      * @brief Allocate a fixed number of reusable FIFO slots for one recording.
      *
      * @param capacity Maximum number of queued items. Must be positive.
+     * @throws std::invalid_argument If capacity is zero.
      */
     explicit FrameQueue(std::size_t capacity);
 

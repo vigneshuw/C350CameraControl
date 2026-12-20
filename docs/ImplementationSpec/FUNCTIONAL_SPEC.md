@@ -5,6 +5,8 @@
 **Host:** Edge PC (HP Z2 Mini G1i, Ubuntu), code root `~/SmartMelting/Firmware/C350CameraControl`
 **Status:** Draft v0.1 (2026-11-27)
 
+This document retains design requirements and proposed interfaces. For current library usage and output, see the [README](../../README.md), [integration guide](../LIBRARY_INTEGRATION.md), and [recording format](../RECORDING_FORMAT.md).
+
 ---
 
 ## 1. Purpose and scope

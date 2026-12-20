@@ -10,7 +10,17 @@
 #include <cstdint>
 #include <filesystem>
 
-// One caller owns the recorder. writeFrame performs synchronous disk I/O.
+/**
+ * @brief Own the raw camera chunk and index files for one active recording.
+ * @note Use from one thread. Writes are synchronous.
+ *
+ * @code{.cpp}
+ * SsdRecorder recorder;
+ * recorder.open(runDirectory, applied, false);
+ * recorder.writeFrame(frame); // Complete frame with the applied layout.
+ * recorder.finish();
+ * @endcode
+ */
 class SsdRecorder
 {
 public:
@@ -18,6 +28,7 @@ public:
      * @brief Create a recorder that writes whole frames into size-limited chunks.
      *
      * @param chunkLimitBytes Maximum bytes per pixel chunk. Defaults to 4 GB.
+     * @throws std::invalid_argument If the chunk limit is zero.
      */
     explicit SsdRecorder(std::uint64_t chunkLimitBytes = 4'000'000'000ULL);
 
@@ -42,6 +53,9 @@ public:
      * @param runDirectory Shared run directory. Its camera subdirectory must be new.
      * @param config Applied camera settings describing the frames to be written.
      * @param laserOn Laser state to record in the configuration and frame index.
+     * @throws std::logic_error If the recorder already has an open recording.
+     * @throws std::invalid_argument If the path or applied layout is invalid.
+     * @throws std::runtime_error If the camera directory exists or a file operation fails.
      */
     void open(const std::filesystem::path& runDirectory,
               const AppliedCameraConfig& config, bool laserOn);
@@ -49,12 +63,16 @@ public:
     /**
      * @brief Synchronously append one complete frame and its little-endian index record.
      *
-     * @param frame Frame whose pixel format, dimensions, and payload match the applied configuration.
+     * @param frame Caller-owned frame borrowed for the duration of the call.
+     * @throws std::logic_error If the recorder is closed.
+     * @throws std::invalid_argument If the frame layout differs from the applied configuration.
+     * @throws std::system_error If writing or rolling the chunk fails.
      */
     void writeFrame(const Frame& frame);
 
     /**
-     * @brief Close the recording files and report close errors. Safe to repeat after success.
+     * @brief Close the recording files. Safe to repeat after success.
+     * @throws std::system_error If closing either file fails.
      */
     void finish();
 

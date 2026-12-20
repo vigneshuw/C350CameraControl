@@ -34,6 +34,7 @@ enum class GrabStatus
 };
 
 
+/** @brief Caller-owned image and timestamps. The pixels remain valid until the storage is changed or destroyed. */
 struct Frame
 {
     std::vector<std::uint8_t> pixels;  // Tightly packed rows in the camera's native pixel format.
@@ -45,6 +46,19 @@ struct Frame
     std::int64_t hostMonoNs = 0;
 };
 
+/**
+ * @brief Own a camera session and capture using the camera's internal frame clock.
+ *
+ * @note Call on one thread. Stop before changing the applied configuration.
+ *
+ * @code{.cpp}
+ * SoftwareTriggeredAcquisition camera;
+ * camera.initializeDevice();
+ * camera.configureDevice(CameraConfig{});
+ * camera.startAcquisition();
+ * camera.stopAcquisition();
+ * @endcode
+ */
 class SoftwareTriggeredAcquisition
 {
 public:
@@ -62,6 +76,8 @@ public:
      * @brief Open the camera for software-controlled acquisition.
      *
      * @param serial Camera serial number, or an empty string to use the first camera found.
+     * @throws std::logic_error If the camera is already open.
+     * @throws std::runtime_error If the camera cannot be opened.
      */
     void initializeDevice(const std::string& serial = {});
 
@@ -70,6 +86,9 @@ public:
      *
      * @param requested Camera settings to apply.
      * @return Configuration read back from the camera.
+     * @throws std::logic_error If the camera is closed or acquisition is active.
+     * @throws std::invalid_argument If the requested settings are invalid.
+     * @throws std::runtime_error If device configuration or readback fails.
      */
     AppliedCameraConfig configureDevice(const CameraConfig& requested);
 
@@ -78,6 +97,9 @@ public:
      *
      * @param gainMultiplier Requested linear gain factor.
      * @return Gain multiplier read back from the camera.
+     * @throws std::logic_error If the camera is unconfigured or acquiring.
+     * @throws std::invalid_argument If the requested gain is invalid.
+     * @throws std::runtime_error If gain configuration or readback fails.
      */
     double analogGainUpdate(double gainMultiplier);
 
@@ -85,6 +107,8 @@ public:
      * @brief Start continuous acquisition with the default pool of 64 buffers.
      *
      * @param laserON Enable exposure-triggered illumination when true. Defaults to false.
+     * @throws std::logic_error If the camera is unconfigured or acquiring.
+     * @throws BGAPI2::Exceptions::IException If the SDK rejects stream setup or start.
      */
     void startAcquisition(bool laserON = false);
 
@@ -93,6 +117,9 @@ public:
      *
      * @param laserON Enable exposure-triggered illumination when true.
      * @param bufferCount Number of SDK buffers to queue. Must be positive.
+     * @throws std::invalid_argument If the buffer count is zero.
+     * @throws std::logic_error If the camera is unconfigured or acquiring.
+     * @throws BGAPI2::Exceptions::IException If the SDK rejects stream setup or start.
      */
     void startAcquisition(bool laserON, unsigned bufferCount);
 
@@ -101,7 +128,11 @@ public:
      *
      * @param out Receives owned pixels and timestamps only when a complete frame is returned.
      * @param timeout Maximum SDK wait in milliseconds. Zero polls immediately.
-     * @return COMPLETE, INCOMPLETE, or TIMEOUT.
+     * @return COMPLETE, INCOMPLETE, or TIMEOUT. Only COMPLETE changes out.
+     * @throws std::logic_error If acquisition is stopped.
+     * @throws std::invalid_argument If the timeout is negative.
+     * @throws std::runtime_error If the SDK reports a frame retrieval error.
+     * @throws std::length_error If the image exceeds the frame storage limit.
      */
     GrabStatus grabOneFrame(Frame& out, std::chrono::milliseconds timeout);
 
@@ -180,10 +211,25 @@ struct DaqClockConfig
      * @brief Calculate the frame rate from the positive clock rate and integer divisor.
      *
      * @return Nominal camera frames per second.
+     * @throws std::invalid_argument If the clock or divisor is invalid or the derived rate underflows.
      */
     double frameRate() const;
 };
 
+/**
+ * @brief Own one camera session for PLC level gating or DAQ-clocked capture.
+ *
+ * @note Initialize, configure, arm, and capture on one thread. Disarm before changing modes.
+ *
+ * @code{.cpp}
+ * // camera is already open and configured. Keep the DAQ clock stopped while arming.
+ * camera.armDaqClock(DaqClockConfig{10000.0, 100});
+ * // Start the DAQ, then retrieve frames while the run is active.
+ * auto status = camera.grabDaqClockFrame(frame, std::chrono::milliseconds(20));
+ * // After the DAQ stops and in-flight frames are handled, disarm the camera.
+ * camera.stopAcquisition();
+ * @endcode
+ */
 class HardwareTriggeredAcquisition
 {
 public:
@@ -191,13 +237,24 @@ public:
      * @brief Open the USB3 Vision camera for PLC-gated or DAQ-clocked acquisition.
      *
      * @param serial Camera serial number, or an empty string to use the first camera found.
+     * @throws std::logic_error If the camera is already open.
+     * @throws std::runtime_error If the camera cannot be opened.
      */
     void initializeDevice(const std::string& serial = {});
 
-    /** @brief Return the serial number of the open camera. */
+    /**
+     * @brief Read the serial number of the open camera.
+     * @return Device serial number as an owned string.
+     * @throws std::logic_error If the camera is closed.
+     * @throws BGAPI2::Exceptions::IException If the SDK read fails.
+     */
     std::string serialNumber();
 
-    /** @brief Verify that the open camera responds to a physical input status read. */
+    /**
+     * @brief Verify that the open camera responds to a physical input status read.
+     * @throws std::logic_error If the camera is closed.
+     * @throws BGAPI2::Exceptions::IException If the device status read fails.
+     */
     void checkConnection();
 
     /**
@@ -205,6 +262,9 @@ public:
      *
      * @param requested Exposure, gain, ROI, pixel format, and initial frame rate to apply.
      * @return Configuration read back from the camera.
+     * @throws std::logic_error If the camera is closed or acquisition is active.
+     * @throws std::invalid_argument If the requested settings are invalid.
+     * @throws std::runtime_error If device configuration or readback fails.
      */
     AppliedCameraConfig configureDevice(const CameraConfig& requested);
 
@@ -217,6 +277,9 @@ public:
      * @brief Prepare the stream and subscribe to Line0 events. Service the gate by calling next() repeatedly.
      *
      * @param laserOn Enable exposure-triggered illumination during active cycles when true.
+     * @throws std::logic_error If the camera is unconfigured, already armed, or awaiting cleanup.
+     * @throws std::runtime_error If Line0 or event notification verification fails.
+     * @throws BGAPI2::Exceptions::IException If the SDK rejects device or stream setup.
      */
     void arm(bool laserOn = false);
 
@@ -226,6 +289,10 @@ public:
      * @param out Receives a complete frame when the result is FrameReady.
      * @param timeout Time budget for polling. Zero requests an immediate poll.
      * @return Gate status, cycle number, and device edge timestamp when available. A cycle already HIGH at arm has no rising-edge timestamp.
+     * @throws std::logic_error If PLC gating is disarmed.
+     * @throws std::invalid_argument If the timeout is negative.
+     * @throws std::runtime_error If camera events are lost or frame retrieval fails.
+     * @throws BGAPI2::Exceptions::IException If an SDK operation fails while servicing the gate.
      */
     GateResult next(Frame& out, std::chrono::milliseconds timeout);
 
@@ -234,6 +301,9 @@ public:
      *
      * @param config V/I clock frequency and rising edges per frame.
      * @param laserOn Enable exposure-triggered illumination when true.
+     * @throws std::logic_error If the camera is unconfigured, armed, or awaiting cleanup.
+     * @throws std::invalid_argument If the clock, divisor, or derived rate is unsupported.
+     * @throws std::runtime_error If trigger setup, verification, or camera start fails.
      */
     void armDaqClock(const DaqClockConfig& config, bool laserOn = false);
 
@@ -242,7 +312,10 @@ public:
      *
      * @param out Receives a complete frame on success.
      * @param timeout Maximum wait for a frame. Timeout leaves acquisition armed.
-     * @return COMPLETE, INCOMPLETE, or TIMEOUT.
+     * @return COMPLETE, INCOMPLETE, or TIMEOUT. Only COMPLETE changes out.
+     * @throws std::logic_error If the DAQ-clock mode is disarmed.
+     * @throws std::invalid_argument If the timeout is negative.
+     * @throws std::runtime_error If retrieval fails. The camera attempts to disarm before rethrowing.
      */
     GrabStatus grabDaqClockFrame(Frame& out, std::chrono::milliseconds timeout);
 
